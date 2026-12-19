@@ -8,13 +8,14 @@ theme.onclick=()=>{
   setTheme(!root.classList.contains('dark'))
   try{localStorage.theme=root.classList.contains('dark')?'dark':'light'}catch{}
 }
-const links=[...document.querySelectorAll('nav a')]
-function updateNav(){
-  let index=scrollY+innerHeight>=root.scrollHeight-2?2:document.querySelector('#projects').getBoundingClientRect().top<140?1:0
-  links.forEach((a,i)=>i===index?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'))
-}
-addEventListener('scroll',updateNav,{passive:true})
-updateNav()
+const filters = document.querySelectorAll('[data-filter]')
+filters.forEach(button => button.onclick = () => {
+  filters.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
+  document.querySelectorAll('[data-category]').forEach(card => {
+    card.hidden = button.dataset.filter !== '全部' && button.dataset.filter !== card.dataset.category
+  })
+})
+document.querySelector('#print')?.addEventListener('click', () => window.print())
 
 // Draw each sprite at its native pixel resolution.
 let ctx
@@ -81,18 +82,24 @@ function desktop(blink){
   leaves(26,65,1);leaves(26,72,1)
   box(16,74,21,19,'#ef8367',2);box(13,72,27,7,'#ffb57c',2);rect(19,80,3,9,'#ffd09d')
 }
+if(document.querySelector("#desk")) {
 desktop(false)
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{desktop(true);setTimeout(()=>desktop(false),150)},4300)
-document.querySelectorAll('.art canvas').forEach((canvas,i)=>{
+}
+document.querySelectorAll('.art canvas').forEach(canvas=>{
+  const i=Number(canvas.dataset.sprite)
   ctx=canvas.getContext('2d')
   rect(21,44,38,2,'#18244429');star(13,19);star(67,34,white)
-  if(i===0){
-    box(29,17,30,22,blue,2);rect(49,38,6,3);rect(52,41,3,2)
-    box(20,10,32,23,white,2);rect(25,31,8,4);rect(25,35,5,2);rect(27,31,4,2,white)
-    smile(36,18,1,ink);rect(27,22,3,2,pink);rect(42,22,3,2,pink)
-  }else if(i===1){
+  if(i===1){
     leaves(40,26,2);box(26,32,28,12,'#a96a49',2);box(24,28,32,8,'#6ad865',2)
     rect(26,30,28,2,'#baf569');rect(30,37,4,2,'#ffc07c');rect(44,39,5,2,'#784535')
+  }else if(i===3){
+    box(22,9,36,34,white,2)
+    for(let j=0;j<9;j++)rect(26+10*(j%3),13+9*Math.floor(j/3),8,7,[blue,shade,pink,gold,mint,ink][(j*5)%6])
+  }else if(i===4){
+    box(21,9,38,34,white,2)
+    rect(23,11,34,5,gold)
+    for(let j=0;j<3;j++)box(26+j*10,30-5*j,8,10+5*j,[pink,blue,mint][j])
   }else{
     box(20,11,41,32,'#293652',2);rect(22,13,37,6,blue);rect(22,19,37,2)
     for(let j=0;j<3;j++)rect(24+j*4,15,2,2,[pink,gold,mint][j])
