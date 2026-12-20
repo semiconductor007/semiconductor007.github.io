@@ -96,6 +96,15 @@ document.querySelectorAll('.art canvas').forEach(canvas=>{
   }else if(i===3){
     box(22,9,36,34,white,2)
     for(let j=0;j<9;j++)rect(26+10*(j%3),13+9*Math.floor(j/3),8,7,[blue,shade,pink,gold,mint,ink][(j*5)%6])
+  }else if(i===5){
+    box(18,10,38,30,'#293652',2)
+    rect(20,12,34,5,pink);rect(20,17,34,2)
+    for(let j=0;j<3;j++)rect(22+j*4,14,2,2)
+    for(let j=0;j<5;j++)rect(24+2*(2-Math.abs(2-j)),23+2*j,3,2,mint)
+    rect(33,31,5,2,white)
+    for(let j=0;j<6;j++)box(51+j,33+j,6,6,gold)
+    box(39,21,17,16,white,2)
+    rect(46,24,3,6,shade);rect(46,31,3,2,shade)
   }else if(i===4){
     box(21,9,38,34,white,2)
     rect(23,11,34,5,gold)

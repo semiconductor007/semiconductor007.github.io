@@ -36,7 +36,8 @@ def heading(title,url,label):
 def banner(label,title,desc):
     return f'<div class="banner"><small>{label}</small><h1>{title}<i></i></h1><p>{desc}</p></div>'
 
-cards = [card(i) for i in range(len(projects))]
+order = sorted(range(len(projects)), key=lambda i: projects[i][0] != 'Whyfail')
+cards = [card(i) for i in order]
 entries = ''.join(map(entry,posts))
 featured = heading('精选项目','projects','所有项目')+'<div class="cards">'+''.join(cards[:3])+'</div>'
 featured += '<section class="recent">'+heading('开发笔记','blog','个人博客')+entries+'</section>'
@@ -52,11 +53,18 @@ intro = '记录做项目时遇到的小问题，以及我用来验证答案的�
 page('blog','blog','个人博客',intro,'<div class="reading">'+banner('BLOG','开发笔记',intro)+entries+'</div>')
 
 for i,(repo,name,tag,stack,desc,detail,result) in enumerate(projects):
+    example = '''
+    <h2>试一次环境诊断</h2>
+    <p>使用 uv 安装时，包名是 <code>whyfail-dev</code>，安装后的命令是 <code>whyfail</code>。PyPI 上的同名包 <code>whyfail</code> 属于另一个项目。</p>
+    <pre><code>uv tool install whyfail-dev
+whyfail env --module numpy</code></pre>
+    <p>如果出错的脚本叫 <code>train.py</code>，可以用下面的命令运行它。调整解释器后再执行一次，对照诊断结果和脚本退出状态。</p>
+    <pre><code>whyfail -- python train.py</code></pre>''' if repo == 'Whyfail' else ''
     related = ''.join(entry(p) for p in posts if p[0]==i)
     page(project_url(i)[:-5],'projects',name,desc,f'''
     <div class="reading"><a class="back" href="projects.html">← 所有项目</a>
     <div class="feature">{art(i)}<div><small>{tag}</small><h1>{name}</h1><p>{stack}</p></div></div>
-    <h2>项目简介</h2><p>{desc}</p><p>{detail}</p><h2>使用体验</h2><p>{result}</p>
+    <h2>项目简介</h2><p>{desc}</p><p>{detail}</p><h2>使用体验</h2><p>{result}</p>{example}
     <div class="actions"><a class="btn primary" href="{base}{repo}">查看源码 ↗</a></div>{related}</div>''')
 for i,date,slug,title,desc,body in posts:
     page(slug,'blog',title,desc,f'''
@@ -65,7 +73,7 @@ for i,date,slug,title,desc,body in posts:
     <div class="actions"><a class="btn" href="{project_url(i)}">相关项目 · {projects[i][1]} →</a></div></div>''')
 
 items = ''.join(f'''<section><a href="{project_url(i)}"><h3>{name}</h3></a><small>{stack}</small><p>{detail}</p></section>'''
-                for i,(_,name,_,stack,_,detail,_) in enumerate(projects))
+                for i in order for _,name,_,stack,_,detail,_ in [projects[i]])
 page('resume','resume','在线简历','semiconductor007 的技术方向与公开项目经历。',f'''
 <div class="reading resume"><div class="heading"><small>在线简历</small>
 <button id="print" class="btn">打印 / 保存 PDF</button></div>
