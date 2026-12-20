@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>semiconductor007 · NumPy 明明装了，为什么 Python 还说找不到？</title>
+<meta name="description" content="用 Whyfail 排查一次导入失败。两个 Python 版本号完全相同，真正的线索藏在路径里。">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css?v=3">
+<script defer src="site.js?v=3"></script>
+</head>
+<body id="home">
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg"><symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.06c-3.06.67-3.71-1.3-3.71-1.3-.5-1.27-1.22-1.61-1.22-1.61-1-.69.08-.68.08-.68 1.1.08 1.68 1.13 1.68 1.13.98 1.68 2.57 1.2 3.2.92.1-.71.39-1.2.7-1.48-2.44-.28-5.01-1.22-5.01-5.44 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .92-.3 3.03 1.13a10.5 10.5 0 0 1 5.52 0c2.1-1.43 3.02-1.13 3.02-1.13.61 1.51.23 2.63.12 2.91.7.77 1.13 1.75 1.13 2.95 0 4.23-2.58 5.16-5.03 5.43.4.35.75 1.02.75 2.05v3.04c0 .29.2.64.76.53A11 11 0 0 0 12 1"/></symbol></svg>
+<header><div class="wrap bar"><a class="brand" href="index.html"><img src="favicon.svg" width="34" alt="">semiconductor007</a>
+<nav><a href="index.html">首页</a><a href="projects.html">项目</a><a href="blog.html" aria-current="page">博客</a><a href="resume.html">简历</a></nav>
+<button id="theme" aria-label="切换深色模式"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button></div></header>
+<main class="wrap">
+    <div class="reading"><a class="back" href="blog.html">← 全部文章</a>
+    <small>2026-12-21　·　semiconductor007</small><h1>NumPy 明明装了，为什么 Python 还说找不到？</h1><p>在项目目录里执行 <code>python train.py</code>，第一行就报错了。</p>
+<pre><code>import numpy as np
+ModuleNotFoundError: No module named 'numpy'</code></pre>
+<p>这次我没再装一遍 NumPy。我想先弄清楚两件事：刚才是哪个 Python 在跑脚本？装好的 NumPy 又在哪个 Python 里？</p>
+<h2>先造一个能复现的错误</h2>
+<p>这次实测用的是 macOS、Python 3.12.16 和 Whyfail 0.3.0。为排除训练代码本身的影响，<code>train.py</code> 只做一件事，计算三个数的平均值。</p>
+<pre><code>import numpy as np
+print(np.mean([2, 4, 6]))</code></pre>
+<p>想跟着试，可以在空目录里保存上面这两行，再用 Python 3.12 建两个虚拟环境。把 NumPy 装到项目的 <code>.venv</code>，然后故意激活另一个环境 <code>other</code>。</p>
+<pre><code>python3.12 -m venv .venv
+python3.12 -m venv other
+.venv/bin/python -m pip install numpy==2.2.0
+source other/bin/activate
+python train.py</code></pre>
+<p>最后一行就会触发开头的报错。实际开发里，换个终端窗口，或者从另一个项目切回来，也很容易落到类似的状态。</p>
+<h2>让 Whyfail 看一次失败现场</h2>
+<p>如果已经有 uv，可以把 Whyfail 作为独立工具安装。注意包名是 <strong>whyfail-dev</strong>，命令名才是 <code>whyfail</code>。PyPI 上名为 <code>whyfail</code> 的包属于另一个项目。</p>
+<pre><code>uv tool install whyfail-dev==0.3.0
+whyfail --version</code></pre>
+<p>回到刚才报错的目录，保持 <code>other</code> 激活，在原命令前加上 <code>whyfail --</code>。下面是实测输出节选，省略了临时目录的绝对路径。</p>
+<pre><code>$ whyfail -- python train.py
+✗ python train.py (exit 1)
+  ModuleNotFoundError: No module named 'numpy'
+Root cause · numpy found in another interpreter
+  ✗ Active Python: …/other/bin/python (3.12.16)
+  ✓ Found 'numpy' in: …/.venv/bin/python (2.2.0)</code></pre>
+<p>最后两行最有用。脚本由 <code>other/bin/python</code> 执行，NumPy 2.2.0 却在 <code>.venv/bin/python</code> 里。两个环境用的都是 Python 3.12.16，单看 <code>python --version</code> 根本分不出来。</p>
+<blockquote><strong>不方便重跑时，用 <code>whyfail env --module numpy</code>。</strong> 双横线后的命令会真的执行。如果原命令会启动长时间训练、写入数据或推送代码，先单独检查环境。命令参数也可能保存在本地重跑记录中，别把密钥写进去。</blockquote>
+<p>在这个例子里，单独检查还给出了两条线索。<code>ENV_VENV_MISMATCH</code> 提醒我当前环境和项目环境不同，<code>ENV_MODULE_ELSEWHERE</code> 则说明在其他解释器里找到了目标模块。两条放在一起，下一步就很明确了。</p>
+<h2>只换解释器，再跑同一个脚本</h2>
+<p>Whyfail 会列出修复建议，具体改动由你决定。这里依赖已经装在项目指定的环境里，给 <code>other</code> 再装一份，反而会掩盖选错环境的问题。先直接指定解释器试一下。</p>
+<pre><code>$ .venv/bin/python train.py
+4.0</code></pre>
+<p>结果符合预期。接下来激活项目环境，让最初那条不带路径的命令也能正常工作。</p>
+<pre><code>$ source .venv/bin/activate
+$ python train.py
+4.0</code></pre>
+<h2>为什么脚本跑通了，验证却说无法确定？</h2>
+<p>捕获失败时，Whyfail 会保存一份检查记录。我在原目录里先用 <code>--no-rerun</code> 只复查环境，再用 <code>--yes</code> 明确允许重跑这个只计算平均值的脚本。</p>
+<pre><code>$ whyfail verify --no-rerun
+Environment · inconclusive
+Command not rerun · python train.py
+
+$ whyfail verify --yes
+Environment · inconclusive
+✓ Command passed · python train.py</code></pre>
+<p>这两行回答的是不同问题。<strong>环境对比</strong>需要可比的前后记录。这次换了 Python 解释器，工具无法据此断言旧环境里的问题消失了。<strong>命令验证</strong>则看原命令在当前环境能否成功退出。这次它通过了，手动运行也确实得到了 4.0。</p>
+<p>如果我现在切回 <code>other</code>，报错还会回来。这也解释了为什么这次可以结束排查：目标是让项目用自己的 Python 跑起来，另一个环境完全可以保持原样。</p>
+<p>下次遇到类似报错，先对照解释器路径和包的位置。只有确认目标环境确实缺少依赖时，再按项目的依赖清单安装。其他场景的用法可以查阅 <a class="cv" href="https://github.com/semiconductor007/Whyfail#readme">Whyfail 使用说明 ↗</a>。</p>
+    <div class="actions"><a class="btn" href="whyfail.html">相关项目 · Whyfail →</a></div></div></main>
+<footer class="wrap">© semiconductor007 <a href="https://github.com/semiconductor007">GitHub ↗</a></footer>
+</body></html>

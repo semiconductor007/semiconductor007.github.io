@@ -23,6 +23,57 @@ projects = [
 
 # 项目序号、日期、文件名、标题、摘要、正文
 posts = [
+(4,'2026-12-21','whyfail-numpy','NumPy 明明装了，为什么 Python 还说找不到？',
+ '用 Whyfail 排查一次导入失败。两个 Python 版本号完全相同，真正的线索藏在路径里。',
+ '''<p>在项目目录里执行 <code>python train.py</code>，第一行就报错了。</p>
+<pre><code>import numpy as np
+ModuleNotFoundError: No module named 'numpy'</code></pre>
+<p>这次我没再装一遍 NumPy。我想先弄清楚两件事：刚才是哪个 Python 在跑脚本？装好的 NumPy 又在哪个 Python 里？</p>
+<h2>先造一个能复现的错误</h2>
+<p>这次实测用的是 macOS、Python 3.12.16 和 Whyfail 0.3.0。为排除训练代码本身的影响，<code>train.py</code> 只做一件事，计算三个数的平均值。</p>
+<pre><code>import numpy as np
+print(np.mean([2, 4, 6]))</code></pre>
+<p>想跟着试，可以在空目录里保存上面这两行，再用 Python 3.12 建两个虚拟环境。把 NumPy 装到项目的 <code>.venv</code>，然后故意激活另一个环境 <code>other</code>。</p>
+<pre><code>python3.12 -m venv .venv
+python3.12 -m venv other
+.venv/bin/python -m pip install numpy==2.2.0
+source other/bin/activate
+python train.py</code></pre>
+<p>最后一行就会触发开头的报错。实际开发里，换个终端窗口，或者从另一个项目切回来，也很容易落到类似的状态。</p>
+<h2>让 Whyfail 看一次失败现场</h2>
+<p>如果已经有 uv，可以把 Whyfail 作为独立工具安装。注意包名是 <strong>whyfail-dev</strong>，命令名才是 <code>whyfail</code>。PyPI 上名为 <code>whyfail</code> 的包属于另一个项目。</p>
+<pre><code>uv tool install whyfail-dev==0.3.0
+whyfail --version</code></pre>
+<p>回到刚才报错的目录，保持 <code>other</code> 激活，在原命令前加上 <code>whyfail --</code>。下面是实测输出节选，省略了临时目录的绝对路径。</p>
+<pre><code>$ whyfail -- python train.py
+✗ python train.py (exit 1)
+  ModuleNotFoundError: No module named 'numpy'
+Root cause · numpy found in another interpreter
+  ✗ Active Python: …/other/bin/python (3.12.16)
+  ✓ Found 'numpy' in: …/.venv/bin/python (2.2.0)</code></pre>
+<p>最后两行最有用。脚本由 <code>other/bin/python</code> 执行，NumPy 2.2.0 却在 <code>.venv/bin/python</code> 里。两个环境用的都是 Python 3.12.16，单看 <code>python --version</code> 根本分不出来。</p>
+<blockquote><strong>不方便重跑时，用 <code>whyfail env --module numpy</code>。</strong> 双横线后的命令会真的执行。如果原命令会启动长时间训练、写入数据或推送代码，先单独检查环境。命令参数也可能保存在本地重跑记录中，别把密钥写进去。</blockquote>
+<p>在这个例子里，单独检查还给出了两条线索。<code>ENV_VENV_MISMATCH</code> 提醒我当前环境和项目环境不同，<code>ENV_MODULE_ELSEWHERE</code> 则说明在其他解释器里找到了目标模块。两条放在一起，下一步就很明确了。</p>
+<h2>只换解释器，再跑同一个脚本</h2>
+<p>Whyfail 会列出修复建议，具体改动由你决定。这里依赖已经装在项目指定的环境里，给 <code>other</code> 再装一份，反而会掩盖选错环境的问题。先直接指定解释器试一下。</p>
+<pre><code>$ .venv/bin/python train.py
+4.0</code></pre>
+<p>结果符合预期。接下来激活项目环境，让最初那条不带路径的命令也能正常工作。</p>
+<pre><code>$ source .venv/bin/activate
+$ python train.py
+4.0</code></pre>
+<h2>为什么脚本跑通了，验证却说无法确定？</h2>
+<p>捕获失败时，Whyfail 会保存一份检查记录。我在原目录里先用 <code>--no-rerun</code> 只复查环境，再用 <code>--yes</code> 明确允许重跑这个只计算平均值的脚本。</p>
+<pre><code>$ whyfail verify --no-rerun
+Environment · inconclusive
+Command not rerun · python train.py
+
+$ whyfail verify --yes
+Environment · inconclusive
+✓ Command passed · python train.py</code></pre>
+<p>这两行回答的是不同问题。<strong>环境对比</strong>需要可比的前后记录。这次换了 Python 解释器，工具无法据此断言旧环境里的问题消失了。<strong>命令验证</strong>则看原命令在当前环境能否成功退出。这次它通过了，手动运行也确实得到了 4.0。</p>
+<p>如果我现在切回 <code>other</code>，报错还会回来。这也解释了为什么这次可以结束排查：目标是让项目用自己的 Python 跑起来，另一个环境完全可以保持原样。</p>
+<p>下次遇到类似报错，先对照解释器路径和包的位置。只有确认目标环境确实缺少依赖时，再按项目的依赖清单安装。其他场景的用法可以查阅 <a class="cv" href="https://github.com/semiconductor007/Whyfail#readme">Whyfail 使用说明 ↗</a>。</p>'''),
 (0,'2026-12-20','seasons','春天的最后一天，还能种胡萝卜吗？',
  '用一块田算一遍《萌芽之地》的换季规则，看看什么时候能收获。',
  '''<h2>日历走了一天，作物长了多少？</h2>
